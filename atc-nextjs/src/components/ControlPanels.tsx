@@ -89,23 +89,50 @@ export default function ControlPanels({ emergencyCoord }: ControlPanelsProps) {
   const airClearances = clearances.filter(c => c.issued_by === 'AIR_LLM').slice(0, 5);
   const groundClearances = clearances.filter(c => c.issued_by === 'GROUND_LLM').slice(0, 5);
 
+  const renderClearances = (list: LLMClearance[], emptyText: string) => {
+    if (loading) return <div className="empty-inline">Loading…</div>;
+    if (list.length === 0) return <div className="empty-inline">{emptyText}</div>;
+    return (
+      <div className="clearance-list">
+        {list.map((clearance) => {
+          const formatted = formatClearance(clearance);
+          return (
+            <div key={clearance.id} className="clearance">
+              <div className="clearance-head">
+                <span className="clearance-callsign">{formatted.callsign}</span>
+                {formatted.validated
+                  ? <span className="badge">{formatted.type}</span>
+                  : <span className="badge orange">Not validated</span>}
+              </div>
+              <div className="clearance-text">{formatted.text}</div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
   return (
     <div className="control-panels">
       <div className="panel">
-        <h4>ACTIVE FLIGHT STRIPS</h4>
+        <div className="panel-header">
+          <span className="panel-title">Flight Strips</span>
+          <span className="panel-count">{liveAircraft.length}</span>
+        </div>
         <div className="strip-container">
           {liveAircraft.length === 0 ? (
-            <div style={{ color: '#666', fontSize: '9px' }}>No active aircraft</div>
+            <div className="empty-inline">No active aircraft</div>
           ) : liveAircraft.map((ac) => {
             const alt = ac.position?.altitude_ft;
             const fl = alt ? `FL${Math.round(alt / 100)}` : 'N/A';
-            const dist = ac.distance_to_airport_nm ? `${Number(ac.distance_to_airport_nm).toFixed(0)}NM` : '';
+            const dist = ac.distance_to_airport_nm ? `${Number(ac.distance_to_airport_nm).toFixed(0)} NM` : '';
             const phase = ac.phase || 'CRUISE';
             return (
               <div key={ac.id} className={`flight-strip ${ac.status === 'active' ? 'active' : ''}`}>
-                <strong>{ac.callsign}</strong> {ac.aircraft_type?.icao_type || ''} {ac.airline?.icao || ''}<br/>
-                <span className="strip-phase">{phase}</span><br/>
-                {fl} {dist}
+                <span className="strip-callsign">{ac.callsign}</span>
+                <span className="strip-meta">{ac.aircraft_type?.icao_type || ''} {ac.airline?.icao || ''}</span>
+                <span className="strip-phase">{phase}</span>
+                <span className="strip-data">{fl}{dist && ` · ${dist}`}</span>
               </div>
             );
           })}
@@ -113,72 +140,22 @@ export default function ControlPanels({ emergencyCoord }: ControlPanelsProps) {
       </div>
 
       <div className="panel">
-        <h4>LLM AIR CLEARANCES</h4>
-        <div style={{ fontSize: '9px' }}>
-          {loading ? (
-            <div style={{ color: '#00ff00' }}>Loading...</div>
-          ) : airClearances.length === 0 ? (
-            <div style={{ color: '#666' }}>No active air clearances</div>
-          ) : (
-            airClearances.map((clearance) => {
-              const formatted = formatClearance(clearance);
-              return (
-                <div 
-                  key={clearance.id} 
-                  style={{ 
-                    color: formatted.validated ? '#00ff00' : '#ff6600', 
-                    marginBottom: '5px',
-                    borderLeft: formatted.validated ? '2px solid #00ff00' : '2px solid #ff6600',
-                    paddingLeft: '5px'
-                  }}
-                >
-                  <strong>{formatted.callsign}:</strong> {formatted.type}<br/>
-                  <span style={{ fontSize: '8px' }}>{formatted.text}</span>
-                  {!formatted.validated && (
-                    <span style={{ color: '#ff0000', fontSize: '7px' }}> ⚠️ NOT VALIDATED</span>
-                  )}
-                </div>
-              );
-            })
-          )}
+        <div className="panel-header">
+          <span className="panel-title">Air Clearances</span>
+          <span className="badge blue">LLM</span>
         </div>
+        {renderClearances(airClearances, 'No active air clearances')}
       </div>
 
       <div className="panel">
-        <h4>LLM GROUND CLEARANCES</h4>
-        <div style={{ fontSize: '9px' }}>
-          {loading ? (
-            <div style={{ color: '#0066cc' }}>Loading...</div>
-          ) : groundClearances.length === 0 ? (
-            <div style={{ color: '#666' }}>No active ground clearances</div>
-          ) : (
-            groundClearances.map((clearance) => {
-              const formatted = formatClearance(clearance);
-              return (
-                <div 
-                  key={clearance.id} 
-                  style={{ 
-                    color: formatted.validated ? '#0066cc' : '#ff6600', 
-                    marginBottom: '5px',
-                    borderLeft: formatted.validated ? '2px solid #0066cc' : '2px solid #ff6600',
-                    paddingLeft: '5px'
-                  }}
-                >
-                  <strong>{formatted.callsign}:</strong> {formatted.type}<br/>
-                  <span style={{ fontSize: '8px' }}>{formatted.text}</span>
-                  {!formatted.validated && (
-                    <span style={{ color: '#ff0000', fontSize: '7px' }}> ⚠️ NOT VALIDATED</span>
-                  )}
-                </div>
-              );
-            })
-          )}
-          {emergencyCoord && (
-            <div style={{ color: '#ff0000', marginTop: '8px' }}>
-              <strong>EMERGENCY:</strong><br/> Priority handling active
-            </div>
-          )}
+        <div className="panel-header">
+          <span className="panel-title">Ground Clearances</span>
+          <span className="badge teal">LLM</span>
         </div>
+        {renderClearances(groundClearances, 'No active ground clearances')}
+        {emergencyCoord && (
+          <div className="notice" style={{ marginTop: 10 }}>Emergency · priority handling active</div>
+        )}
       </div>
     </div>
   );

@@ -15,6 +15,8 @@ L.Icon.Default.mergeOptions({
 });
 
 import { calculateBoundsFromRunways } from '../utils/coordinateUtils';
+import Link from 'next/link';
+import { ChevronLeftIcon, MoonIcon, SunIcon } from './Icons';
 
 type AnyFeat = Feature<Geometry, Record<string, any>>;
 type FC = FeatureCollection<Geometry, Record<string, any>>;
@@ -39,15 +41,15 @@ const styleFor =
     const id = featureId(f);
     const sel = selectedId && id === selectedId;
 
-    if (t === 'runway')  return { color: sel ? '#00ffaa' : '#00ff66', weight: sel ? 5 : 4, opacity: 0.95 };
-    if (t === 'taxiway') return { color: sel ? '#55ccff' : '#00b3ff', weight: sel ? 4 : 2.5, opacity: 0.85 };
-    if (t === 'apron')   return { color: sel ? '#22aa88' : '#0b2b2b', weight: sel ? 3 : 2, fillColor: '#0b2b2b', fillOpacity: 0.5, opacity: 0.7 };
+    if (t === 'runway')  return { color: sel ? '#ff9f0a' : '#8e8e93', weight: sel ? 7 : 6, opacity: 0.95 };
+    if (t === 'taxiway') return { color: sel ? '#64d2ff' : '#0a84ff', weight: sel ? 4 : 2.5, opacity: 0.85 };
+    if (t === 'apron')   return { color: sel ? '#48484a' : '#2c2c2e', weight: sel ? 3 : 2, fillColor: '#2c2c2e', fillOpacity: 0.5, opacity: 0.7 };
     if (f.properties?.building === 'terminal')
-      return { color: sel ? '#eeeeee' : '#cccccc', weight: sel ? 2.5 : 1.5, fillColor: '#222', fillOpacity: 0.6, opacity: 0.9 };
+      return { color: sel ? '#f5f5f7' : '#8e8e93', weight: sel ? 2.5 : 1.5, fillColor: '#3a3a3c', fillOpacity: 0.6, opacity: 0.9 };
 
     // roads (service/unclassified/etc.) keep your red theme
     if (f.properties?.highway)
-      return { color: sel ? '#ff8080' : '#ff2d2d', weight: sel ? 2 : 1, opacity: 0.6 };
+      return { color: sel ? '#ff6961' : '#ff453a', weight: sel ? 2 : 1, opacity: 0.6 };
 
     return { color: '#444', weight: 1, opacity: 0.5 };
   };
@@ -107,70 +109,24 @@ export default function GroundMapYYZ({ airport = 'CYYZ' }: GroundMapYYZProps) {
 
 
   return (
-    <div style={{ width: '100vw', height: '100vh', position: 'relative' }}>
-      {/* Back Button */}
-      <button
-        onClick={() => window.location.href = '/'}
-        style={{
-          position: 'absolute',
-          top: 20,
-          left: 20,
-          zIndex: 10000,
-          background: isDarkMode ? '#1a1a2e' : '#ffffff',
-          color: isDarkMode ? '#00ff00' : '#000000',
-          border: `1px solid ${isDarkMode ? '#00ff00' : '#000000'}`,
-          borderRadius: '4px',
-          padding: '6px 10px',
-          fontFamily: 'monospace',
-          fontSize: '11px',
-          fontWeight: 'bold',
-          cursor: 'pointer',
-          boxShadow: isDarkMode ? '0 0 6px #00ff00' : '0 1px 4px rgba(0,0,0,0.2)',
-          transition: 'all 0.3s ease'
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.transform = 'scale(1.02)';
-          e.currentTarget.style.boxShadow = isDarkMode ? '0 0 8px #00ff00' : '0 2px 6px rgba(0,0,0,0.3)';
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.transform = 'scale(1)';
-          e.currentTarget.style.boxShadow = isDarkMode ? '0 0 6px #00ff00' : '0 1px 4px rgba(0,0,0,0.2)';
-        }}
-      >
-        ← OPS
-      </button>
+    <div className="ground-page">
+      <div className="floating-bar left">
+        <Link href="/" className="back-link"><ChevronLeftIcon size={18} />Operations</Link>
+        <span className="bar-title">Ground · {airport}</span>
+      </div>
 
-      {/* Toggle Button */}
-      <button
-        onClick={() => setIsDarkMode(!isDarkMode)}
-        style={{
-          position: 'absolute',
-          top: 20,
-          right: 20,
-          zIndex: 10000,
-          background: isDarkMode ? '#1a1a2e' : '#ffffff',
-          color: isDarkMode ? '#00ff00' : '#000000',
-          border: `1px solid ${isDarkMode ? '#00ff00' : '#000000'}`,
-          borderRadius: '4px',
-          padding: '6px 10px',
-          fontFamily: 'monospace',
-          fontSize: '11px',
-          fontWeight: 'bold',
-          cursor: 'pointer',
-          boxShadow: isDarkMode ? '0 0 6px #00ff00' : '0 1px 4px rgba(0,0,0,0.2)',
-          transition: 'all 0.3s ease'
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.transform = 'scale(1.02)';
-          e.currentTarget.style.boxShadow = isDarkMode ? '0 0 8px #00ff00' : '0 2px 6px rgba(0,0,0,0.3)';
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.transform = 'scale(1)';
-          e.currentTarget.style.boxShadow = isDarkMode ? '0 0 6px #00ff00' : '0 1px 4px rgba(0,0,0,0.2)';
-        }}
-      >
-        {isDarkMode ? '🌙 ATC' : '☀️ MAP'}
-      </button>
+      <div className="floating-bar right">
+        <div className="segmented" role="group" aria-label="Map style">
+          <button className={isDarkMode ? 'active' : ''} onClick={() => setIsDarkMode(true)}>
+            <MoonIcon size={12} style={{ verticalAlign: '-1px', marginRight: 4 }} />Dark
+          </button>
+          <button className={!isDarkMode ? 'active' : ''} onClick={() => setIsDarkMode(false)}>
+            <SunIcon size={12} style={{ verticalAlign: '-1px', marginRight: 4 }} />Map
+          </button>
+        </div>
+      </div>
+
+      {error && <div className="floating-notice notice">Data unavailable: {error}</div>}
 
       <MapContainer
         {...({ center: mapCenter } as any)}
@@ -181,36 +137,22 @@ export default function GroundMapYYZ({ airport = 'CYYZ' }: GroundMapYYZProps) {
         style={{ 
           width: '100%', 
           height: '100%',
-          background: isDarkMode ? '#1a1a2e' : '#ffffff'
+          background: isDarkMode ? '#0b0b0d' : '#ffffff'
         }}
       >
         <TileLayer
-          {...({ attribution: "&copy; OpenStreetMap contributors" } as any)}
-          url={isDarkMode 
-            ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+          key={isDarkMode ? 'dark' : 'light'}
+          {...({
+            attribution: isDarkMode
+              ? 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
+              : '&copy; OpenStreetMap contributors',
+            maxNativeZoom: isDarkMode ? 16 : 19,
+          } as any)}
+          url={isDarkMode
+            ? "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"
             : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           }
         />
-
-        {error && (
-          <div
-            style={{
-              position: 'absolute',
-              zIndex: 9999,
-              top: 12,
-              left: 12,
-              background: isDarkMode ? '#2a2a4e' : '#ffffff',
-              color: isDarkMode ? '#ff6060' : '#ff0000',
-              border: `1px solid ${isDarkMode ? '#ff6060' : '#ff0000'}`,
-              padding: '6px 10px',
-              borderRadius: 4,
-              fontFamily: 'monospace',
-              fontSize: '12px'
-            }}
-          >
-            Data unavailable: {error}
-          </div>
-        )}
 
         {data && (
           <>
@@ -221,9 +163,9 @@ export default function GroundMapYYZ({ airport = 'CYYZ' }: GroundMapYYZProps) {
                 features: (data as any).features.filter((f: AnyFeat) => f.properties?.aeroway === 'apron')
               }}
               style={() => ({ 
-                color: '#0b2b2b', 
+                color: '#2c2c2e', 
                 weight: 2, 
-                fillColor: '#0b2b2b', 
+                fillColor: '#2c2c2e', 
                 fillOpacity: 0.5, 
                 opacity: 0.7 
               })}
@@ -242,7 +184,7 @@ export default function GroundMapYYZ({ airport = 'CYYZ' }: GroundMapYYZProps) {
                     radius: 3.5,
                     color: '#111',
                     weight: 1,
-                    fillColor: '#e6ff00',
+                    fillColor: '#ffd60a',
                     fillOpacity: 0.95,
                   });
                 }

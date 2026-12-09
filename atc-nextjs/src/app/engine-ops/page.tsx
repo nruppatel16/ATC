@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { AircraftInstance } from '@/types/atc';
 import { calculateSector } from '@/utils/geoUtils';
+import { ChevronLeftIcon, RefreshIcon, TrashIcon } from '@/components/Icons';
 
 interface EngineOpsAircraft extends AircraftInstance {
   sector?: string;
@@ -162,377 +163,213 @@ export default function EngineOpsPage() {
     return `${sign}${vs.toFixed(0)} fpm`;
   };
 
+  const SECTORS = [
+    { id: 'ENTRY', color: 'var(--blue)', range: '30–60 NM', alt: 'FL200–FL600' },
+    { id: 'ENROUTE', color: 'var(--green)', range: '10–30 NM', alt: 'FL180–FL350', ops: ['Descent', '280–320 kts', '−2000 fpm'] },
+    { id: 'APPROACH', color: 'var(--orange)', range: '3–10 NM', alt: 'SFC–FL180', ops: ['Sequencing', '180–220 kts', 'Stabilize 3000 ft'] },
+    { id: 'RUNWAY', color: 'var(--red)', range: '0–3 NM', alt: 'SFC–3000 ft', ops: ['Final approach', '140–170 kts', 'Glideslope 3.0°'] },
+  ];
+  const ENTRY_FIXES = ['BOXUM', 'DUVOS', 'NUBER', 'KEDMA', 'PILMU', 'VERKO', 'IMEBA', 'RAGID'];
+
   // Get sector color
   const getSectorColor = (sector: string | undefined) => {
     switch (sector) {
-      case 'ENTRY': return 'text-blue-400';
-      case 'ENROUTE': return 'text-green-400';
-      case 'APPROACH': return 'text-yellow-400';
-      case 'RUNWAY': return 'text-red-400';
-      default: return 'text-gray-400';
+      case 'ENTRY': return 'blue';
+      case 'ENROUTE': return 'green';
+      case 'APPROACH': return 'orange';
+      case 'RUNWAY': return 'red';
+      default: return '';
     }
   };
 
   // Get phase color
   const getPhaseColor = (phase: string | undefined) => {
     switch (phase) {
-      case 'CRUISE': return 'text-blue-300';
-      case 'DESCENT': return 'text-yellow-300';
-      case 'APPROACH': return 'text-orange-300';
-      case 'FINAL': return 'text-red-300';
-      case 'TOUCHDOWN': return 'text-green-300';
-      default: return 'text-gray-300';
+      case 'CRUISE': return 'teal';
+      case 'DESCENT': return 'yellow';
+      case 'APPROACH': return 'orange';
+      case 'FINAL': return 'red';
+      case 'TOUCHDOWN': return 'green';
+      default: return '';
     }
   };
 
+  const sectorLabel = sectorFilter === 'ALL' ? 'all sectors' : sectorFilter.toLowerCase();
+
   return (
-    <div className="min-h-screen bg-gray-900 text-white">
-      {/* Header */}
-      <div className="bg-gray-800 border-b border-gray-700">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center">
-              <Link href="/" className="text-gray-400 hover:text-white mr-4">
-                ← Back to ATC
-              </Link>
-              <h1 className="text-2xl font-bold text-green-400">ENGINE OPS</h1>
-              <span className="ml-4 px-3 py-1 bg-blue-600 text-sm rounded-full">
-                Real-time Aircraft Monitoring
-              </span>
+    <div className="page">
+      <header className="page-header">
+        <div className="page-header-left">
+          <Link href="/" className="back-link"><ChevronLeftIcon size={18} />Operations</Link>
+        </div>
+        <div className="page-title">Engine Ops</div>
+        <div className="page-header-right">
+          <label className="switch">
+            <input type="checkbox" checked={autoRefresh} onChange={(e) => setAutoRefresh(e.target.checked)} />
+            Live
+          </label>
+          <button className="btn btn-sm" onClick={fetchAircraft} disabled={loading}>
+            <RefreshIcon size={13} />
+            {loading ? 'Refreshing…' : 'Refresh'}
+          </button>
+        </div>
+      </header>
+
+      <div className="page-body">
+        <div className="page-container">
+          <div className="page-hero">
+            <div>
+              <h1>Live aircraft</h1>
+              <p>
+                {aircraft.length} aircraft in {sectorLabel}
+                {lastUpdate && <span className="subtle"> · updated {lastUpdate.toLocaleTimeString()}</span>}
+              </p>
             </div>
-            
-            <div className="flex items-center space-x-4">
-              {/* Auto-refresh toggle */}
-              <label className="flex items-center">
-                <input
-                  type="checkbox"
-                  checked={autoRefresh}
-                  onChange={(e) => setAutoRefresh(e.target.checked)}
-                  className="mr-2"
-                />
-                <span className="text-sm">Auto-refresh</span>
-              </label>
-              
-              {/* Last update time */}
-              {lastUpdate && (
-                <span className="text-sm text-gray-400">
-                  Last: {lastUpdate.toLocaleTimeString()}
-                </span>
-              )}
-              
-              {/* Manual refresh */}
-              <button
-                onClick={fetchAircraft}
-                disabled={loading}
-                className="px-3 py-1 bg-green-600 hover:bg-green-700 disabled:bg-gray-600 text-sm rounded"
-              >
-                {loading ? 'Refreshing...' : 'Refresh'}
+            <div className="toolbar-row">
+              {error && <div className="notice">{error}</div>}
+              <select className="select" value={sectorFilter} onChange={(e) => setSectorFilter(e.target.value)}>
+                <option value="ENTRY">Entry (30–60 NM)</option>
+                <option value="ENROUTE">En-route (10–30 NM)</option>
+                <option value="APPROACH">Approach (3–10 NM)</option>
+                <option value="RUNWAY">Runway (0–3 NM)</option>
+                <option value="ALL">All sectors</option>
+              </select>
+              <button className="btn btn-danger" onClick={clearAllAircraft} disabled={clearingAll}>
+                <TrashIcon size={14} />
+                {clearingAll ? 'Clearing…' : 'Delete All'}
               </button>
             </div>
           </div>
-        </div>
-      </div>
 
-      {/* Controls */}
-      <div className="bg-gray-800 border-b border-gray-700">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center space-x-6">
-            {/* Sector Filter */}
-            <div className="flex items-center space-x-2">
-              <label className="text-sm font-medium">Sector:</label>
-              <select
-                value={sectorFilter}
-                onChange={(e) => setSectorFilter(e.target.value)}
-                className="bg-gray-700 border border-gray-600 rounded px-3 py-1 text-sm"
+          <div className="sector-grid">
+            {SECTORS.map((sec) => (
+              <button
+                key={sec.id}
+                className={`sector-tile ${sectorFilter === sec.id ? 'active' : ''}`}
+                style={{ ['--tile-color' as any]: sec.color }}
+                onClick={() => setSectorFilter(sectorFilter === sec.id ? 'ALL' : sec.id)}
               >
-                <option value="ENTRY">ENTRY (30-60 NM)</option>
-                <option value="ENROUTE">ENROUTE (10-30 NM)</option>
-                <option value="APPROACH">APPROACH (3-10 NM)</option>
-                <option value="RUNWAY">RUNWAY (0-3 NM)</option>
-                <option value="ALL">ALL SECTORS</option>
-              </select>
-            </div>
-
-            {/* Aircraft Count */}
-            <div className="text-sm text-gray-400">
-              {aircraft.length} aircraft in {sectorFilter} sector
-            </div>
-
-            {/* Delete All */}
-            <button
-              onClick={clearAllAircraft}
-              disabled={clearingAll}
-              className="px-3 py-1 bg-red-700 hover:bg-red-800 disabled:bg-gray-600 text-sm rounded text-white"
-            >
-              {clearingAll ? 'Clearing...' : 'Delete All'}
-            </button>
-
-            {/* Error Display */}
-            {error && (
-              <div className="text-red-400 text-sm">
-                Error: {error}
-              </div>
-            )}
+                <div className="sector-tile-head">
+                  <span className="sector-tile-name"><i />{sec.id.charAt(0) + sec.id.slice(1).toLowerCase()}</span>
+                  <span className="sector-tile-range">{sec.range}</span>
+                </div>
+                <div className="sector-tile-body">
+                  <div>{sec.alt}</div>
+                  {sec.ops ? (
+                    <div className="subtle">{sec.ops.join(' · ')}</div>
+                  ) : (
+                    <div className="fixes">{ENTRY_FIXES.map((f) => <span key={f}>{f}</span>)}</div>
+                  )}
+                </div>
+              </button>
+            ))}
           </div>
-        </div>
-      </div>
 
-      {/* Sector Information Panel */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-        <div style={{ display: 'flex', flexDirection: 'row', gap: '12px', width: '100%' }}>
-          {/* ENTRY Sector */}
-          <div className="bg-gray-800 rounded-lg border border-blue-500 p-2" style={{ flex: '1', minWidth: '0' }}>
-            <h3 className="text-xs font-bold text-blue-400 mb-1">ENTRY</h3>
-            <div className="text-xs text-gray-400 space-y-0.5">
-              <div>30-60 NM</div>
-              <div>FL200-FL600</div>
-              <div className="pt-1 text-blue-300 text-xs font-semibold">Fixes:</div>
-              <div className="grid grid-cols-2 gap-0.5 text-xs">
-                <div>BOXUM (N)</div>
-                <div>DUVOS (NE)</div>
-                <div>NUBER (E)</div>
-                <div>KEDMA (SE)</div>
-                <div>PILMU (S)</div>
-                <div>VERKO (SW)</div>
-                <div>IMEBA (W)</div>
-                <div>RAGID (NW)</div>
+          {loading && aircraft.length === 0 ? (
+            <div className="table-card"><div className="empty"><div className="spinner" /><p>Loading aircraft data…</p></div></div>
+          ) : aircraft.length === 0 ? (
+            <div className="table-card">
+              <div className="empty">
+                <h3>No aircraft in {sectorLabel}</h3>
+                <p>Generate aircraft from the operations toolbar to see them here.</p>
               </div>
             </div>
-          </div>
-
-          {/* ENROUTE Sector */}
-          <div className="bg-gray-800 rounded-lg border border-green-500 p-2" style={{ flex: '1', minWidth: '0' }}>
-            <h3 className="text-xs font-bold text-green-400 mb-1">ENROUTE</h3>
-            <div className="text-xs text-gray-400 space-y-0.5">
-              <div>10-30 NM</div>
-              <div>FL180-FL350</div>
-              <div className="pt-1 text-green-300 text-xs font-semibold">Operations:</div>
-              <div>• Descent</div>
-              <div>• 280-320 kts</div>
-              <div>• -2000 fpm</div>
-            </div>
-          </div>
-
-          {/* APPROACH Sector */}
-          <div className="bg-gray-800 rounded-lg border border-yellow-500 p-2" style={{ flex: '1', minWidth: '0' }}>
-            <h3 className="text-xs font-bold text-yellow-400 mb-1">APPROACH</h3>
-            <div className="text-xs text-gray-400 space-y-0.5">
-              <div>3-10 NM</div>
-              <div>SFC-FL180</div>
-              <div className="pt-1 text-yellow-300 text-xs font-semibold">Operations:</div>
-              <div>• Sequencing</div>
-              <div>• 180-220 kts</div>
-              <div>• Stabilize 3000</div>
-            </div>
-          </div>
-
-          {/* RUNWAY Sector */}
-          <div className="bg-gray-800 rounded-lg border border-red-500 p-2" style={{ flex: '1', minWidth: '0' }}>
-            <h3 className="text-xs font-bold text-red-400 mb-1">RUNWAY</h3>
-            <div className="text-xs text-gray-400 space-y-0.5">
-              <div>0-3 NM</div>
-              <div>SFC-3000 ft</div>
-              <div className="pt-1 text-red-300 text-xs font-semibold">Operations:</div>
-              <div>• Final approach</div>
-              <div>• 140-170 kts</div>
-              <div>• Glideslope 3.0°</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-        {loading && aircraft.length === 0 ? (
-          <div className="flex items-center justify-center h-64">
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-400 mx-auto mb-4"></div>
-              <p className="text-gray-400">Loading aircraft data...</p>
-            </div>
-          </div>
-        ) : aircraft.length === 0 ? (
-          <div className="text-center py-12">
-            <div className="text-gray-400 text-lg mb-2">No aircraft in {sectorFilter} sector</div>
-            <div className="text-gray-500 text-sm">
-              Generate some aircraft to see them here
-            </div>
-          </div>
-        ) : (
-          <div className="bg-gray-800 rounded-lg border border-gray-700">
-            {/* Table Header */}
-            <div className="bg-gray-700 px-6 py-3 border-b border-gray-600">
-              <h2 className="text-lg font-semibold text-green-400">
-                Live Aircraft Data - {sectorFilter} Sector
-              </h2>
-              <p className="text-sm text-gray-400 mt-1">
-                Real-time updates from Engine (1 Hz tick rate)
-              </p>
-            </div>
-
-            {/* Table */}
-            <div style={{ overflowX: 'auto', overflowY: 'auto', maxHeight: '55vh', border: '2px solid #9CA3AF', scrollbarWidth: 'none', msOverflowStyle: 'none' }} className="hide-scrollbar">
-              <table className="w-full" style={{ borderCollapse: 'collapse', border: '2px solid #9CA3AF' }}>
-                <thead className="bg-gray-700 sticky top-0 z-10">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider" style={{ border: '1px solid #9CA3AF' }}>
-                      ID
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider" style={{ border: '1px solid #9CA3AF' }}>
-                      Callsign
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider" style={{ border: '1px solid #9CA3AF' }}>
-                      Aircraft
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider" style={{ border: '1px solid #9CA3AF' }}>
-                      Airline
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider" style={{ border: '1px solid #9CA3AF' }}>
-                      ICAO24
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider" style={{ border: '1px solid #9CA3AF' }}>
-                      Position
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider" style={{ border: '1px solid #9CA3AF' }}>
-                      Distance
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider" style={{ border: '1px solid #9CA3AF' }}>
-                      Altitude
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider" style={{ border: '1px solid #9CA3AF' }}>
-                      Speed
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider" style={{ border: '1px solid #9CA3AF' }}>
-                      Heading
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider" style={{ border: '1px solid #9CA3AF' }}>
-                      V/S
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider" style={{ border: '1px solid #9CA3AF' }}>
-                      Sector
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider" style={{ border: '1px solid #9CA3AF' }}>
-                      Phase
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider" style={{ border: '1px solid #9CA3AF' }}>
-                      Controller
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider" style={{ border: '1px solid #9CA3AF' }}>
-                      Targets
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider" style={{ border: '1px solid #9CA3AF' }}>
-                      Status
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider" style={{ border: '1px solid #9CA3AF' }}>
-                      Delete
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="bg-gray-800">
-                  {aircraft.map((ac) => (
-                    <tr key={ac.id} className="hover:bg-gray-750 text-xs border-b border-gray-400">
-                      <td className="px-4 py-3 whitespace-nowrap" style={{ border: '1px solid #9CA3AF' }}>
-                        <div className="text-sm font-mono text-blue-400">#{ac.id}</div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap" style={{ border: '1px solid #9CA3AF' }}>
-                        <div className="text-sm font-bold text-white">{ac.callsign}</div>
-                        <div className="text-xs text-gray-400 font-mono">{ac.registration}</div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap" style={{ border: '1px solid #9CA3AF' }}>
-                        <div className="text-sm font-mono text-cyan-400">{ac.aircraft_type?.icao_type || 'N/A'}</div>
-                        <div className="text-xs text-gray-400">Wake: {ac.aircraft_type?.wake || 'N/A'}</div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap" style={{ border: '1px solid #9CA3AF' }}>
-                        <div className="text-sm text-gray-300">{ac.airline?.icao || 'N/A'}</div>
-                        <div className="text-xs text-gray-400">{ac.airline?.name?.substring(0, 20) || 'N/A'}</div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap" style={{ border: '1px solid #9CA3AF' }}>
-                        <div className="text-xs font-mono text-purple-400">{ac.icao24}</div>
-                        <div className="text-xs text-gray-500">Squawk: {ac.squawk_code || 'N/A'}</div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap" style={{ border: '1px solid #9CA3AF' }}>
-                        <div className="text-xs font-mono text-gray-300">
-                          {ac.position?.lat?.toFixed(4) || 'N/A'}°N
-                        </div>
-                        <div className="text-xs font-mono text-gray-300">
-                          {ac.position?.lon?.toFixed(4) || 'N/A'}°W
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap" style={{ border: '1px solid #9CA3AF' }}>
-                        <div className="text-sm font-bold text-yellow-400">{formatDistance(ac.distance_to_airport_nm)}</div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap" style={{ border: '1px solid #9CA3AF' }}>
-                        <div className="text-sm font-bold text-green-400">{formatAltitude(ac.position?.altitude_ft)}</div>
-                        <div className="text-xs text-gray-400">{ac.position?.altitude_ft?.toFixed(0)} ft</div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap" style={{ border: '1px solid #9CA3AF' }}>
-                        <div className="text-sm font-bold text-blue-400">{formatSpeed(ac.position?.speed_kts)}</div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap" style={{ border: '1px solid #9CA3AF' }}>
-                        <div className="text-sm font-mono text-orange-400">{formatHeading(ac.position?.heading)}</div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap" style={{ border: '1px solid #9CA3AF' }}>
-                        <div className={`text-sm font-mono ${(ac.vertical_speed_fpm || 0) > 0 ? 'text-green-400' : (ac.vertical_speed_fpm || 0) < 0 ? 'text-red-400' : 'text-gray-400'}`}>
-                          {formatVerticalSpeed(ac.vertical_speed_fpm)}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap" style={{ border: '1px solid #9CA3AF' }}>
-                        <span className={`text-sm font-bold ${getSectorColor(ac.sector)}`}>
-                          {ac.sector || 'N/A'}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap" style={{ border: '1px solid #9CA3AF' }}>
-                        <span className={`text-sm font-bold ${getPhaseColor(ac.phase)}`}>
-                          {ac.phase || 'N/A'}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap" style={{ border: '1px solid #9CA3AF' }}>
-                        <div className="text-sm text-gray-300">{ac.controller || 'ENGINE'}</div>
-                        <div className="text-xs text-gray-500">{ac.last_event_fired?.substring(0, 15) || 'None'}</div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap" style={{ border: '1px solid #9CA3AF' }}>
-                        <div className="text-xs text-gray-400">
-                          <div>ALT: {ac.target_altitude_ft ? `${ac.target_altitude_ft} ft` : 'N/A'}</div>
-                          <div>SPD: {ac.target_speed_kts ? `${ac.target_speed_kts} kts` : 'N/A'}</div>
-                          <div>HDG: {ac.target_heading_deg ? `${ac.target_heading_deg}°` : 'N/A'}</div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap" style={{ border: '1px solid #9CA3AF' }}>
-                        <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                          ac.status === 'active'
-                            ? 'bg-green-900 text-green-300 border border-green-500'
-                            : 'bg-gray-700 text-gray-300 border border-gray-400'
-                        }`}>
-                          {ac.status || 'active'}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap" style={{ border: '1px solid #9CA3AF' }}>
-                        <button
-                          onClick={() => deleteAircraft(ac.id)}
-                          disabled={deleting === ac.id}
-                          className="px-2 py-1 bg-red-700 hover:bg-red-800 disabled:bg-gray-600 text-xs rounded text-white"
-                        >
-                          {deleting === ac.id ? '...' : 'Del'}
-                        </button>
-                      </td>
+          ) : (
+            <div className="table-card">
+              <div className="table-scroll">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Callsign</th>
+                      <th>Aircraft</th>
+                      <th>Airline</th>
+                      <th>ICAO24</th>
+                      <th>Position</th>
+                      <th>Distance</th>
+                      <th>Altitude</th>
+                      <th>Speed</th>
+                      <th>Heading</th>
+                      <th>V/S</th>
+                      <th>Sector</th>
+                      <th>Phase</th>
+                      <th>Controller</th>
+                      <th>Targets</th>
+                      <th>Status</th>
+                      <th></th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Table Footer */}
-            <div className="bg-gray-700 px-6 py-3 border-t border-gray-600">
-              <div className="flex items-center justify-between text-sm text-gray-400">
-                <div>
-                  Showing {aircraft.length} aircraft
-                </div>
-                <div>
-                  Engine tick rate: 1 Hz | Updates: Real-time via SSE
-                </div>
+                  </thead>
+                  <tbody>
+                    {aircraft.map((ac) => (
+                      <tr key={ac.id}>
+                        <td className="cell-mono subtle">#{ac.id}</td>
+                        <td>
+                          <div className="cell-primary cell-mono">{ac.callsign}</div>
+                          <div className="cell-secondary cell-mono">{ac.registration}</div>
+                        </td>
+                        <td>
+                          <div className="cell-mono">{ac.aircraft_type?.icao_type || 'N/A'}</div>
+                          <div className="cell-secondary">Wake {ac.aircraft_type?.wake || 'N/A'}</div>
+                        </td>
+                        <td>
+                          <div>{ac.airline?.icao || 'N/A'}</div>
+                          <div className="cell-secondary">{ac.airline?.name?.substring(0, 20) || 'N/A'}</div>
+                        </td>
+                        <td>
+                          <div className="cell-mono">{ac.icao24}</div>
+                          <div className="cell-secondary">Squawk {ac.squawk_code || 'N/A'}</div>
+                        </td>
+                        <td className="cell-mono muted">
+                          <div>{ac.position?.lat?.toFixed(4) || 'N/A'}°N</div>
+                          <div>{ac.position?.lon?.toFixed(4) || 'N/A'}°W</div>
+                        </td>
+                        <td className="cell-mono cell-primary">{formatDistance(ac.distance_to_airport_nm)}</td>
+                        <td>
+                          <div className="cell-mono cell-primary">{formatAltitude(ac.position?.altitude_ft)}</div>
+                          <div className="cell-secondary cell-mono">{ac.position?.altitude_ft?.toFixed(0)} ft</div>
+                        </td>
+                        <td className="cell-mono">{formatSpeed(ac.position?.speed_kts)}</td>
+                        <td className="cell-mono">{formatHeading(ac.position?.heading)}</td>
+                        <td className={`cell-mono ${(ac.vertical_speed_fpm || 0) > 0 ? 'text-green' : (ac.vertical_speed_fpm || 0) < 0 ? 'text-red' : 'subtle'}`}>
+                          {formatVerticalSpeed(ac.vertical_speed_fpm)}
+                        </td>
+                        <td><span className={`badge ${getSectorColor(ac.sector)}`}>{ac.sector || 'N/A'}</span></td>
+                        <td><span className={`badge ${getPhaseColor(ac.phase)}`}>{ac.phase || 'N/A'}</span></td>
+                        <td>
+                          <div>{ac.controller || 'ENGINE'}</div>
+                          <div className="cell-secondary">{ac.last_event_fired?.substring(0, 15) || 'None'}</div>
+                        </td>
+                        <td className="cell-mono muted" style={{ fontSize: 11 }}>
+                          <div>ALT {ac.target_altitude_ft ? `${ac.target_altitude_ft} ft` : '—'}</div>
+                          <div>SPD {ac.target_speed_kts ? `${ac.target_speed_kts} kts` : '—'}</div>
+                          <div>HDG {ac.target_heading_deg ? `${ac.target_heading_deg}°` : '—'}</div>
+                        </td>
+                        <td>
+                          <span className={`badge ${ac.status === 'active' ? 'green' : ''}`}>{ac.status || 'active'}</span>
+                        </td>
+                        <td>
+                          <button
+                            className="btn btn-sm btn-plain btn-icon"
+                            onClick={() => deleteAircraft(ac.id)}
+                            disabled={deleting === ac.id}
+                            title="Delete aircraft"
+                            aria-label={`Delete ${ac.callsign}`}
+                          >
+                            {deleting === ac.id ? <div className="spinner" style={{ width: 12, height: 12, borderWidth: 2 }} /> : <TrashIcon size={14} />}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="table-card-footer">
+                <span>Showing {aircraft.length} aircraft</span>
+                <span>Engine 1 Hz · real-time via SSE</span>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

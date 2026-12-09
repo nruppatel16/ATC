@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { CloseIcon } from './Icons';
 
 interface AircraftSelectorProps {
   isOpen: boolean;
@@ -134,94 +136,58 @@ export default function AircraftSelector({ isOpen, onClose, onAircraftGenerated 
     airline.icao.toLowerCase().includes(airlineSearch.toLowerCase())
   ) || [];
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
-    <>
-    <div 
-      className="fixed top-0 left-0 w-full h-full z-[9999] pointer-events-none"
-      style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', zIndex: 9999 }}
-      onClick={onClose}
-    >
-      <div 
-        className="absolute bg-gray-900 border border-green-500 rounded-lg p-3 shadow-2xl pointer-events-auto"
-        style={{ 
-          position: 'absolute', 
-          top: '80px', 
-          left: '50%', 
-          transform: 'translateX(-50%)', 
-          width: '400px',
-          backgroundColor: '#1f2937',
-          border: '1px solid #10b981',
-          borderRadius: '8px',
-          padding: '12px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-          pointerEvents: 'auto'
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-lg font-bold text-green-400">Generate Aircraft</h2>
-          <button
-            onClick={onClose}
-            className="text-green-400 hover:text-green-300 text-xl"
-          >
-            ×
+  return createPortal(
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="gen-title" style={{ maxWidth: 420, overflow: 'visible' }} onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <div>
+            <div className="modal-eyebrow">New arrival</div>
+            <h2 id="gen-title" className="modal-title">Generate aircraft</h2>
+            <p className="modal-subtitle">Spawns an inbound flight at the edge of the CYYZ terminal area.</p>
+          </div>
+          <button className="modal-close" onClick={onClose} aria-label="Close">
+            <CloseIcon size={14} />
           </button>
         </div>
 
-        {error && (
-          <div className="mb-3 p-2 bg-red-900 border border-red-500 text-red-300 rounded text-sm">
-            {error}
-          </div>
-        )}
+        <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14, overflow: 'visible' }}>
+          {error && <div className="notice">{error}</div>}
 
-        <div className="space-y-3">
-          {/* Aircraft Selection */}
-          <div className="relative" ref={aircraftRef}>
-            <label className="block text-sm font-medium text-green-400 mb-1">
-              Aircraft Type
-            </label>
+          <div className="field" ref={aircraftRef}>
+            <label className="field-label">Aircraft type</label>
             <input
               type="text"
-              placeholder="Search aircraft..."
+              className="input"
+              placeholder="Search by ICAO type, e.g. A320"
               value={aircraftSearch}
               onChange={(e) => {
                 setAircraftSearch(e.target.value);
                 setShowAircraftList(true);
               }}
               onFocus={() => setShowAircraftList(true)}
-              className="w-full p-2 bg-gray-800 border border-green-500 rounded text-green-400 placeholder-gray-500 focus:ring-2 focus:ring-green-500 focus:border-transparent"
             />
-            
             {showAircraftList && (
-              <div 
-                className="absolute z-10 w-full mt-1 bg-gray-800 border border-green-500 rounded overflow-y-auto" 
-                style={{ 
-                  maxHeight: '200px',
-                  overflowY: 'auto',
-                  scrollbarWidth: 'thin',
-                  scrollbarColor: '#10b981 #1f2937'
-                }}
-              >
+              <div className="popover-list">
                 {filteredAircraftTypes.length === 0 ? (
-                  <div className="p-2 text-gray-400 text-sm">
+                  <div className="popover-empty">
                     No aircraft found. Available: A318, A319, A320, A321, A332, A333, A343, A346, A35K, A359, BE58
                   </div>
                 ) : (
                   filteredAircraftTypes.map((aircraft) => (
                     <div
                       key={aircraft.icao_type}
+                      className="popover-item"
                       onClick={() => {
                         setSelectedAircraft(aircraft.icao_type);
                         setAircraftSearch(aircraft.icao_type);
                         setShowAircraftList(false);
                       }}
-                      className="p-2 cursor-pointer hover:bg-gray-700 text-green-400 text-sm border-b border-gray-700"
                     >
-                      <div className="font-medium">{aircraft.icao_type}</div>
-                      <div className="text-xs text-gray-400">
-                        {aircraft.engines.count} {aircraft.engines.type} | Wake: {aircraft.wake}
+                      <div className="popover-title mono">{aircraft.icao_type}</div>
+                      <div className="popover-detail">
+                        {aircraft.engines.count} × {aircraft.engines.type} · Wake {aircraft.wake}
                       </div>
                     </div>
                   ))
@@ -230,50 +196,36 @@ export default function AircraftSelector({ isOpen, onClose, onAircraftGenerated 
             )}
           </div>
 
-          {/* Airline Selection */}
-          <div className="relative" ref={airlineRef}>
-            <label className="block text-sm font-medium text-green-400 mb-1">
-              Airline
-            </label>
+          <div className="field" ref={airlineRef}>
+            <label className="field-label">Airline</label>
             <input
               type="text"
-              placeholder="Search airline..."
+              className="input"
+              placeholder="Search by name or ICAO code"
               value={airlineSearch}
               onChange={(e) => {
                 setAirlineSearch(e.target.value);
                 setShowAirlineList(true);
               }}
               onFocus={() => setShowAirlineList(true)}
-              className="w-full p-2 bg-gray-800 border border-green-500 rounded text-green-400 placeholder-gray-500 focus:ring-2 focus:ring-green-500 focus:border-transparent"
             />
-            
             {showAirlineList && (
-              <div 
-                className="absolute z-10 w-full mt-1 bg-gray-800 border border-green-500 rounded overflow-y-auto" 
-                style={{ 
-                  maxHeight: '200px',
-                  overflowY: 'auto',
-                  scrollbarWidth: 'thin',
-                  scrollbarColor: '#10b981 #1f2937'
-                }}
-              >
+              <div className="popover-list">
                 {filteredAirlines.length === 0 ? (
-                  <div className="p-2 text-gray-400 text-sm">
-                    No airlines found. Try searching by name or ICAO code.
-                  </div>
+                  <div className="popover-empty">No airlines found. Try searching by name or ICAO code.</div>
                 ) : (
                   filteredAirlines.map((airline, index) => (
                     <div
                       key={`${airline.icao}-${airline.name}-${index}`}
+                      className="popover-item"
                       onClick={() => {
                         setSelectedAirline(`${airline.icao}-${airline.name}`);
                         setAirlineSearch(`${airline.icao}-${airline.name}`);
                         setShowAirlineList(false);
                       }}
-                      className="p-2 cursor-pointer hover:bg-gray-700 text-green-400 text-sm border-b border-gray-700"
                     >
-                      <div className="font-medium">{airline.name}</div>
-                      <div className="text-xs text-gray-400">ICAO: {airline.icao}</div>
+                      <div className="popover-title">{airline.name}</div>
+                      <div className="popover-detail mono">{airline.icao}</div>
                     </div>
                   ))
                 )}
@@ -282,24 +234,18 @@ export default function AircraftSelector({ isOpen, onClose, onAircraftGenerated 
           </div>
         </div>
 
-        {/* Action Buttons */}
-        <div className="mt-3 flex justify-end space-x-2">
+        <div className="modal-footer">
+          <button className="btn" onClick={onClose}>Cancel</button>
           <button
-            onClick={onClose}
-            className="px-3 py-1 text-gray-400 bg-gray-800 border border-gray-600 rounded text-sm hover:bg-gray-700 transition-colors"
-          >
-            Cancel
-          </button>
-          <button
+            className="btn btn-primary"
             onClick={handleGenerate}
             disabled={!selectedAircraft || !selectedAirline || loading}
-            className="px-3 py-1 bg-green-600 text-white rounded text-sm hover:bg-green-700 disabled:bg-gray-600 disabled:cursor-not-allowed transition-colors"
           >
-            {loading ? 'Generating...' : 'Generate'}
+            {loading ? 'Generating…' : 'Generate'}
           </button>
         </div>
       </div>
-    </div>
-    </>
+    </div>,
+    document.body
   );
 }

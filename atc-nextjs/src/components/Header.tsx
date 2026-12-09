@@ -1,15 +1,18 @@
 'use client';
 
-import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { SystemStatus } from '@/types/atc';
+import { PlaneIcon } from './Icons';
 
 interface HeaderProps {
   systemStatus: SystemStatus;
   currentTime: string;
+  activeRunway?: string | null;
   onTabChange: (tabId: string) => void;
+  children?: ReactNode;
 }
 
-export default function Header({ systemStatus, currentTime, onTabChange }: HeaderProps) {
+export default function Header({ systemStatus, currentTime, activeRunway, children }: HeaderProps) {
   const getStatusClass = (status: string) => {
     switch (status) {
       case 'active': return 'active';
@@ -19,33 +22,34 @@ export default function Header({ systemStatus, currentTime, onTabChange }: Heade
     }
   };
 
+  const indicators: { label: string; status: string }[] = [
+    { label: 'Tower AI', status: systemStatus.towerAI },
+    { label: 'Ground AI', status: systemStatus.groundAI },
+    { label: 'Weather', status: systemStatus.weather },
+    { label: 'Emergency', status: systemStatus.emergency },
+  ];
+
   return (
-    <div className="main-header">
-      <div>
-        <h1>AI ATC OPERATIONS CENTER - LAX</h1>
-        <div className="controller-tabs">
-          {/* Navigation moved to ControlButtons component */}
+    <header className="main-header">
+      <div className="brand">
+        <div className="brand-mark"><PlaneIcon size={17} /></div>
+        <div className="brand-text">
+          <span className="brand-title">Toronto Pearson</span>
+          <span className="brand-sub">CYYZ · {activeRunway ? `RWY ${activeRunway} active` : 'Standby'}</span>
         </div>
       </div>
+
+      <div className="toolbar">{children}</div>
+
       <div className="system-status">
-        <div className="status-indicator">
-          <div className={`status-light ${getStatusClass(systemStatus.towerAI)}`}></div>
-          <span>TOWER AI</span>
-        </div>
-        <div className="status-indicator">
-          <div className={`status-light ${getStatusClass(systemStatus.groundAI)}`}></div>
-          <span>GROUND AI</span>
-        </div>
-        <div className="status-indicator">
-          <div className={`status-light ${getStatusClass(systemStatus.weather)}`}></div>
-          <span>WEATHER</span>
-        </div>
-        <div className="status-indicator">
-          <div className={`status-light ${getStatusClass(systemStatus.emergency)}`}></div>
-          <span>EMERGENCY</span>
-        </div>
-        <span style={{ marginLeft: '20px' }}>{currentTime}</span>
+        {indicators.map((i) => (
+          <div key={i.label} className="status-indicator" title={`${i.label}: ${i.status}`}>
+            <div className={`status-dot ${getStatusClass(i.status)}`} />
+            <span>{i.label}</span>
+          </div>
+        ))}
+        <div className="clock">{currentTime}<span className="subtle">UTC</span></div>
       </div>
-    </div>
+    </header>
   );
 }

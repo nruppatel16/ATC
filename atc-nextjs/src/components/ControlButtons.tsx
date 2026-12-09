@@ -3,14 +3,16 @@
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import AircraftSelector from './AircraftSelector';
+import { AlertIcon, PlayIcon, PlusIcon } from './Icons';
 
 interface ControlButtonsProps {
+  systemActive?: boolean;
   onStartSystem: () => void;
   onAddAircraft: () => void;
   onSimulateEmergency: () => void;
 }
 
-export default function ControlButtons({ onStartSystem, onAddAircraft, onSimulateEmergency }: ControlButtonsProps) {
+export default function ControlButtons({ systemActive, onStartSystem, onAddAircraft, onSimulateEmergency }: ControlButtonsProps) {
   const [showAircraftSelector, setShowAircraftSelector] = useState(false);
   const [speedMultiplier, setSpeedMultiplier] = useState(1);
 
@@ -31,36 +33,41 @@ export default function ControlButtons({ onStartSystem, onAddAircraft, onSimulat
 
   return (
     <>
-      <div className="control-buttons">
-        <button className="control-btn" onClick={onStartSystem}>
-          START SYSTEM
-        </button>
-        <button className="control-btn" onClick={() => setShowAircraftSelector(true)}>
-          GENERATE AIRCRAFT
-        </button>
-        <button className="control-btn emergency" onClick={onSimulateEmergency}>
-          SIMULATE EMERGENCY
-        </button>
+      <button className="btn btn-primary" onClick={onStartSystem}>
+        <PlayIcon size={12} />
+        {systemActive ? 'Change Runway' : 'Start Simulation'}
+      </button>
+      <button className="btn" onClick={() => setShowAircraftSelector(true)}>
+        <PlusIcon size={14} />
+        Aircraft
+      </button>
+      <button className="btn btn-danger" onClick={onSimulateEmergency} title="Simulate emergency">
+        <AlertIcon size={14} />
+        Emergency
+      </button>
+
+      <div className="toolbar-sep" />
+
+      <span className="toolbar-label">Speed</span>
+      <div className="segmented" role="group" aria-label="Simulation speed">
         {([1, 2, 4, 8] as const).map(m => (
           <button
             key={m}
-            className="control-btn"
-            style={speedMultiplier === m ? { borderColor: '#00ff9d', color: '#00ff9d' } : {}}
+            className={speedMultiplier === m ? 'active' : ''}
             onClick={() => setSpeed(m)}
           >
-            {m}X
+            {m}×
           </button>
         ))}
-        <Link href="/ground" className="control-btn">
-          GROUND OPS
-        </Link>
-        <Link href="/engine-ops" className="control-btn">
-          ENGINE OPS
-        </Link>
-        <Link href="/logs" className="control-btn">
-          LOGS
-        </Link>
       </div>
+
+      <div className="toolbar-sep" />
+
+      <nav className="nav-links">
+        <Link href="/ground" className="btn btn-plain">Ground</Link>
+        <Link href="/engine-ops" className="btn btn-plain">Engine</Link>
+        <Link href="/logs" className="btn btn-plain">Logs</Link>
+      </nav>
 
       <AircraftSelector
         isOpen={showAircraftSelector}

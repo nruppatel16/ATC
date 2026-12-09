@@ -2,6 +2,7 @@
 
 import { Aircraft } from '@/types/atc';
 import { useRef, useEffect, useState, useCallback } from 'react';
+import { GridIcon, SearchIcon } from './Icons';
 
 type LiveAircraft = {
   id: string;
@@ -29,7 +30,7 @@ const SSE_ENDPOINT =
   '/api/events/stream?type=aircraft.position_updated&type=aircraft.created&type=aircraft.status_changed';
 
 const BROADCAST_INTERVAL_MS = 200;
-const STALE_TIMEOUT_MS = 30000;
+const STALE_TIMEOUT_MS = 8000;
 
 interface RadarDisplayProps {
   aircraft: Aircraft[];
@@ -372,11 +373,35 @@ export default function RadarDisplay({ aircraft, emergencyAircraft, emergencyAle
 
     loadInitialAircraft();
 
+    // Re-sync every 10s: remove aircraft that no longer exist in DB
+    const syncInterval = window.setInterval(async () => {
+      if (cancelled) return;
+      try {
+        const r = await fetch('/api/aircraft', { signal: abortController.signal });
+        if (!r.ok) return;
+        const payload = await r.json();
+        const dbIds = new Set<string>(
+          (payload?.aircraft ?? [])
+            .map((a: any) => {
+              const v = sanitizeIdentifier(a.icao24) ?? sanitizeIdentifier(a.callsign) ?? sanitizeIdentifier(String(a.id ?? ''));
+              return v ?? null;
+            })
+            .filter(Boolean) as string[]
+        );
+        aircraftStateRef.current.forEach((_, key) => {
+          if (!dbIds.has(key)) {
+            removeLiveAircraft(key);
+          }
+        });
+      } catch {}
+    }, 10000);
+
     return () => {
       cancelled = true;
       abortController.abort();
+      window.clearInterval(syncInterval);
     };
-  }, [buildLiveAircraft, upsertLiveAircraft]);
+  }, [buildLiveAircraft, upsertLiveAircraft, removeLiveAircraft, sanitizeIdentifier]);
 
   useEffect(() => {
     setConnectionStatus('connecting');
@@ -466,220 +491,72 @@ export default function RadarDisplay({ aircraft, emergencyAircraft, emergencyAle
     return () => window.removeEventListener('message', handleMessage);
   }, [broadcastSnapshot]);
 
-  return (
-    <div className="display-area" id="airspaceDisplay" style={{ position: 'relative' }}>
-      {/* Interactive Map iframe */}
-      <iframe
-        ref={iframeRef}
-        src="/radar-map.html"
-        width="100%"
-        height="100%"
-        style={{
-          border: 'none',
-          borderRadius: '8px',
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          zIndex: 1
-        }}
-        title="Radar Map"
-      />
+  const liveLabel =
+    connectionStatus === 'open' ? 'Live' : connectionStatus === 'connecting' ? 'Connecting\u2026' : 'Offline';
+  const liveDot =
+    connectionStatus === 'open' ? 'live' : connectionStatus === 'connecting' ? 'connecting' : 'offline';
 
-      {/* Search Overlay */}
-      <div
-        style={{
-          position: 'absolute',
-          top: '20px',
-          right: '20px',
-          zIndex: 4,
-          background: 'rgba(0, 0, 0, 0.8)',
-          borderRadius: '8px',
-          padding: '10px',
-          minWidth: '300px',
-          backdropFilter: 'blur(10px)',
-          border: '1px solid rgba(255, 255, 255, 0.1)'
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <div style={{ color: '#00ff00', fontSize: '16px' }}>🔍</div>
+  return (
+    <div className="display-area" id="airspaceDisplay">
+      <iframe ref={iframeRef} src="/radar-map.html" title="Radar Map" />
+
+      <div className="map-overlay map-search">
+        <div className="search-field">
+          <SearchIcon size={14} />
           <input
             type="text"
-            placeholder="Search waypoint (e.g., ADREB, BEFNI)"
+            className="input"
+            placeholder="Search waypoints"
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);
               handleSearch(e.target.value);
             }}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'white',
-              outline: 'none',
-              flex: 1,
-              fontSize: '14px',
-              padding: '4px 0'
-            }}
           />
         </div>
 
-        <div
-          style={{
-            marginTop: '6px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            fontSize: '11px',
-            color: '#8fffa0',
-          }}
-        >
-          <span>{trackedCount} aircraft</span>
-          <span
-            style={{
-              color:
-                connectionStatus === 'open'
-                  ? '#00ff88'
-                  : connectionStatus === 'connecting'
-                  ? '#ffd166'
-                  : '#ff6b6b',
-            }}
-          >
-            {connectionStatus === 'open'
-              ? 'Live'
-              : connectionStatus === 'connecting'
-              ? 'Connecting\u2026'
-              : 'Offline'}
+        <div className="map-meta">
+          <span>{trackedCount} aircraft tracked</span>
+          <span className="live-state">
+            <span className={`status-dot ${liveDot}`} />
+            {liveLabel}
           </span>
         </div>
-        
-        {/* Search Results */}
+
         {showSearchResults && searchResults.length > 0 && (
-          <div
-            style={{
-              marginTop: '8px',
-              maxHeight: '200px',
-              overflowY: 'auto',
-              borderTop: '1px solid rgba(255, 255, 255, 0.1)',
-              paddingTop: '8px'
-            }}
-          >
+          <div className="map-results">
             {searchResults.map((waypoint, index) => (
-              <div
-                key={index}
-                onClick={() => handleWaypointSelect(waypoint)}
-                style={{
-                  padding: '6px 8px',
-                  cursor: 'pointer',
-                  borderRadius: '4px',
-                  fontSize: '12px',
-                  color: 'white',
-                  background: 'transparent',
-                  transition: 'background 0.2s',
-                  border: '1px solid transparent'
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = 'rgba(0, 255, 0, 0.1)';
-                  e.currentTarget.style.borderColor = 'rgba(0, 255, 0, 0.3)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'transparent';
-                  e.currentTarget.style.borderColor = 'transparent';
-                }}
-              >
-                <div style={{ fontWeight: 'bold', color: '#00ff00' }}>
-                  {waypoint.name}
+              <div key={index} className="map-result" onClick={() => handleWaypointSelect(waypoint)}>
+                <div className="map-result-title">
+                  <span className="mono">{waypoint.name}</span>
+                  <span className="badge">{waypoint.category}</span>
                 </div>
-                <div style={{ color: '#ccc', fontSize: '11px' }}>
-                  {waypoint.category} • {waypoint.altitude.toLocaleString()} ft
-                </div>
-                <div style={{ color: '#999', fontSize: '10px' }}>
-                  {waypoint.lat.toFixed(5)}, {waypoint.lon.toFixed(5)}
+                <div className="map-result-detail mono">
+                  {waypoint.altitude.toLocaleString()} ft · {waypoint.lat.toFixed(4)}, {waypoint.lon.toFixed(4)}
                 </div>
               </div>
             ))}
           </div>
         )}
-        
-        {showSearchResults && searchResults.length === 0 && (
-          <div
-            style={{
-              marginTop: '8px',
-              padding: '8px',
-              color: '#ff6b6b',
-              fontSize: '12px',
-              textAlign: 'center',
-              borderTop: '1px solid rgba(255, 255, 255, 0.1)'
-            }}
-          >
-            No waypoints found
-          </div>
+
+        {searchQuery.trim() !== '' && searchResults.length === 0 && (
+          <div className="map-results empty-inline" style={{ textAlign: 'center' }}>No waypoints found</div>
         )}
       </div>
 
-      {/* Grid Toggle Button - positioned beside zoom controls on the left */}
-      <div
-        style={{
-          position: 'absolute',
-          top: '10px',
-          left: '50px', // Position to the right of zoom controls
-          zIndex: 4,
-          background: 'rgba(0, 0, 0, 0.8)',
-          borderRadius: '8px',
-          padding: '8px',
-          backdropFilter: 'blur(10px)',
-          border: '1px solid rgba(255, 255, 255, 0.1)'
-        }}
-      >
-        <button
-          onClick={handleGridToggle}
-          style={{
-            background: showGrid ? 'rgba(0, 255, 0, 0.2)' : 'rgba(255, 255, 255, 0.1)',
-            border: showGrid ? '1px solid rgba(0, 255, 0, 0.5)' : '1px solid rgba(255, 255, 255, 0.2)',
-            color: showGrid ? '#00ff00' : '#ffffff',
-            padding: '8px 12px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontSize: '12px',
-            fontWeight: 'bold',
-            transition: 'all 0.2s',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px'
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.background = showGrid ? 'rgba(0, 255, 0, 0.3)' : 'rgba(255, 255, 255, 0.2)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.background = showGrid ? 'rgba(0, 255, 0, 0.2)' : 'rgba(255, 255, 255, 0.1)';
-          }}
-        >
-          <span style={{ fontSize: '14px' }}>⊞</span>
-          {showGrid ? 'Hide Grid' : 'Show Grid'}
+      <div className="map-overlay map-tools">
+        <button className={`btn btn-sm ${showGrid ? 'btn-tinted' : 'btn-plain'}`} onClick={handleGridToggle}>
+          <GridIcon size={14} />
+          Grid
         </button>
       </div>
 
-      {/* Emergency Alert Overlay */}
       {emergencyAlert && (
-        <div
-          className="emergency-alert-overlay"
-          style={{
-            position: 'absolute',
-            top: '20px',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            background: 'rgba(255, 0, 0, 0.9)',
-            color: 'white',
-            padding: '10px 20px',
-            borderRadius: '5px',
-            fontSize: '16px',
-            fontWeight: 'bold',
-            zIndex: 3,
-            animation: 'flash 1s infinite'
-          }}
-        >
-          ⚠️ EMERGENCY: SWA1234 ENGINE FAILURE
+        <div className="emergency-banner" role="alert">
+          <span className="status-dot emergency" />
+          Emergency · SWA1234 engine failure
         </div>
       )}
-
     </div>
   );
 }

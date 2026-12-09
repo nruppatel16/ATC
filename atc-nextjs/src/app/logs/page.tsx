@@ -2,24 +2,20 @@
 
 import { useState, useMemo, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { ChevronLeftIcon, SpeakerIcon, TrashIcon } from '@/components/Icons';
 import { AtcLogEntry, LogDirection } from '@/types/atc';
 
 // Direction badge component
 function DirBadge({ d }: { d: LogDirection }) {
-  const map: Record<LogDirection, { label: string; bg: string }> = {
-    TX:   { label: 'TX',    bg: '#0f3' },
-    RX:   { label: 'RX',    bg: '#09f' },
-    CPDLC:{ label: 'CPDLC', bg: '#a0f' }, // purple
-    XFER: { label: 'XFER',  bg: '#08f' }, // blue
-    SYS:  { label: 'SYS',   bg: '#777' }, // gray
+  const map: Record<LogDirection, { label: string; tone: string }> = {
+    TX:   { label: 'TX',    tone: 'green' },
+    RX:   { label: 'RX',    tone: 'blue' },
+    CPDLC:{ label: 'CPDLC', tone: 'purple' },
+    XFER: { label: 'XFER',  tone: 'indigo' },
+    SYS:  { label: 'SYS',   tone: '' },
   };
-  const { label, bg } = map[d];
-  return (
-    <span style={{
-      display:'inline-block', padding:'2px 6px', fontSize:10,
-      border:'1px solid #004400', background:bg, color:'#000', borderRadius:3
-    }}>{label}</span>
-  );
+  const { label, tone } = map[d];
+  return <span className={`badge ${tone}`}>{label}</span>;
 }
 
 // Event interface for SSE
@@ -267,23 +263,23 @@ export default function Logs() {
     
     // Apply arrival/departure styling
     if (log.arrival === true) {
-      message = message.replace(/ARRIVAL:/, '<span style="color: #ff4444; font-weight: bold;">ARRIVAL:</span>');
+      message = message.replace(/ARRIVAL:/, '<span class="hl-arr">ARRIVAL:</span>');
       // Highlight callsign and aircraft type with red glow
       const callsignMatch = log.callsign;
       if (callsignMatch) {
         message = message.replace(
           new RegExp(`(${callsignMatch})\\s*\\(([^)]+)\\)`, 'g'),
-          '<span style="text-decoration: underline; text-shadow: 0 0 3px #ff4444; color: #ff4444;">$1 ($2)</span>'
+          '<span class="hl-arr">$1 ($2)</span>'
         );
       }
     } else if (log.arrival === false) {
-      message = message.replace(/DEPARTURE:/, '<span style="color: #00ff88; font-weight: bold;">DEPARTURE:</span>');
+      message = message.replace(/DEPARTURE:/, '<span class="hl-dep">DEPARTURE:</span>');
       // Highlight callsign and aircraft type with green glow
       const callsignMatch = log.callsign;
       if (callsignMatch) {
         message = message.replace(
           new RegExp(`(${callsignMatch})\\s*\\(([^)]+)\\)`, 'g'),
-          '<span style="text-decoration: underline; text-shadow: 0 0 3px #00ff88; color: #00ff88;">$1 ($2)</span>'
+          '<span class="hl-dep">$1 ($2)</span>'
         );
       }
     }
@@ -291,384 +287,147 @@ export default function Logs() {
     return message;
   };
   
+  const toggleSector = (sector: string) => {
+    const newSectors = new Set(sectorFilter);
+    if (newSectors.has(sector)) {
+      newSectors.delete(sector);
+    } else {
+      newSectors.add(sector);
+    }
+    setSectorFilter(newSectors);
+  };
+
+  const liveDot = loading ? 'connecting' : connected ? 'live' : 'offline';
+  const liveLabel = loading ? 'Loading…' : connected ? 'Live' : 'Disconnected';
+
   return (
-    <div style={{
-      height: '100vh',
-      background: '#0a0a1a',
-      color: '#00ff00',
-      fontFamily: 'Courier New, monospace',
-      display: 'flex',
-      flexDirection: 'column',
-      overflow: 'hidden'
-    }}>
-      {/* Header */}
-      <div style={{
-        background: '#1a1a2e',
-        padding: '10px 20px',
-        borderBottom: '2px solid #00ff00',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexShrink: 0
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-          <Link href="/" style={{
-            color: '#00ff00',
-            textDecoration: 'none',
-            padding: '5px 10px',
-            border: '1px solid #00ff00',
-            borderRadius: '3px',
-            fontSize: '12px',
-            transition: '0.3s'
-          }}>
-            ← OPS
-          </Link>
-          <h1 style={{ color: '#00ff00', fontSize: '18px', margin: 0 }}>COMMUNICATION LOGS</h1>
-          
-          {/* Connection Status */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{
-              width: '8px',
-              height: '8px',
-              borderRadius: '50%',
-              background: connected ? '#00ff00' : loading ? '#ffaa00' : '#ff4444',
-              opacity: connected ? 1 : 0.7,
-              transition: 'opacity 0.5s ease-in-out'
-            }} />
-            <span style={{
-              fontSize: '10px',
-              color: connected ? '#00ff00' : loading ? '#ffaa00' : '#ff4444'
-            }}>
-              {loading ? 'LOADING...' : connected ? 'LIVE' : 'DISCONNECTED'}
-            </span>
-          </div>
-          
-          {error && (
-            <div style={{
-              fontSize: '10px',
-              color: '#ff4444',
-              background: '#2a1a1a',
-              padding: '2px 6px',
-              border: '1px solid #ff4444',
-              borderRadius: '3px'
-            }}>
-              {error}
-            </div>
-          )}
+    <div className="page">
+      <header className="page-header">
+        <div className="page-header-left">
+          <Link href="/" className="back-link"><ChevronLeftIcon size={18} />Operations</Link>
         </div>
-        
-        {/* Top Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-          {/* Direction Filter Chips */}
-          <div style={{ display: 'flex', gap: '5px' }}>
+        <div className="page-title">Communication Logs</div>
+        <div className="page-header-right">
+          <span className="status-indicator"><span className={`status-dot ${liveDot}`} />{liveLabel}</span>
+        </div>
+      </header>
+
+      <div className="page-body">
+        <div className="page-container">
+          <div className="page-hero">
+            <div>
+              <h1>Logs</h1>
+              <p>{filteredLogs.length} of {logs.length} events · times in UTC</p>
+            </div>
+            <div className="toolbar-row">
+              {error && <div className="notice">{error}</div>}
+              <button className="btn btn-plain" onClick={handleGenerateMock}>Generate Mock Logs</button>
+              <button className="btn btn-danger" onClick={handleClearAllAircraft} disabled={loading}>
+                <TrashIcon size={14} />
+                {loading ? 'Clearing…' : 'Clear All Aircraft'}
+              </button>
+            </div>
+          </div>
+
+          <div className="toolbar-row">
+            <div className="search-field" style={{ width: 260 }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+              <input
+                type="text"
+                className="input"
+                placeholder="Search callsign or transcript"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+
+            <div className="segmented" role="group" aria-label="Flight type">
+              {(['all', 'arrival', 'departure'] as const).map(type => (
+                <button key={type} className={arrivalFilter === type ? 'active' : ''} onClick={() => setArrivalFilter(type)}>
+                  {type === 'all' ? 'All' : type === 'arrival' ? 'Arrivals' : 'Departures'}
+                </button>
+              ))}
+            </div>
+
+            <div className="toolbar-sep" />
+
             {(['TX', 'RX', 'CPDLC', 'XFER', 'SYS'] as LogDirection[]).map(direction => (
-              <button
-                key={direction}
-                onClick={() => toggleFilter(direction)}
-                style={{
-                  padding: '4px 8px',
-                  background: activeFilters.has(direction) ? '#00ff00' : '#2a2a4e',
-                  border: '1px solid #004400',
-                  color: activeFilters.has(direction) ? '#000' : '#00ff00',
-                  cursor: 'pointer',
-                  fontSize: '9px',
-                  borderRadius: '3px',
-                  transition: '0.3s'
-                }}
-              >
+              <button key={direction} className={`chip ${activeFilters.has(direction) ? 'active' : ''}`} onClick={() => toggleFilter(direction)}>
                 {direction}
               </button>
             ))}
-          </div>
-          
-          {/* Arrival/Departure Filter */}
-          <div style={{ display: 'flex', gap: '5px' }}>
-            {(['all', 'arrival', 'departure'] as const).map(type => (
-              <button
-                key={type}
-                onClick={() => setArrivalFilter(type)}
-                style={{
-                  padding: '4px 8px',
-                  background: arrivalFilter === type ? (type === 'arrival' ? '#ff4444' : type === 'departure' ? '#00ff88' : '#00ff00') : '#2a2a4e',
-                  border: '1px solid #004400',
-                  color: arrivalFilter === type ? '#000' : '#00ff00',
-                  cursor: 'pointer',
-                  fontSize: '9px',
-                  borderRadius: '3px',
-                  transition: '0.3s',
-                  textTransform: 'capitalize'
-                }}
-              >
-                {type}
-              </button>
-            ))}
-          </div>
-          
-          {/* Sector Filter */}
-          <div style={{ display: 'flex', gap: '5px' }}>
+
+            <div className="toolbar-sep" />
+
             {(['TWR', 'GND', 'APP', 'CTR']).map(sector => (
-              <button
-                key={sector}
-                onClick={() => {
-                  const newSectors = new Set(sectorFilter);
-                  if (newSectors.has(sector)) {
-                    newSectors.delete(sector);
-                  } else {
-                    newSectors.add(sector);
-                  }
-                  setSectorFilter(newSectors);
-                }}
-                style={{
-                  padding: '4px 8px',
-                  background: sectorFilter.has(sector) ? '#00ff00' : '#2a2a4e',
-                  border: '1px solid #004400',
-                  color: sectorFilter.has(sector) ? '#000' : '#00ff00',
-                  cursor: 'pointer',
-                  fontSize: '9px',
-                  borderRadius: '3px',
-                  transition: '0.3s'
-                }}
-              >
+              <button key={sector} className={`chip ${sectorFilter.has(sector) ? 'active' : ''}`} onClick={() => toggleSector(sector)}>
                 {sector}
               </button>
             ))}
           </div>
-          
-          {/* Search Box */}
-          <input
-            type="text"
-            placeholder="Search callsign/transcript..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            style={{
-              padding: '4px 8px',
-              background: '#2a2a4e',
-              border: '1px solid #004400',
-              color: '#00ff00',
-              fontSize: '10px',
-              fontFamily: 'Courier New, monospace',
-              width: '200px'
-            }}
-          />
-          
-          {/* Generate Mock Button */}
-          <button
-            onClick={handleGenerateMock}
-            style={{
-              padding: '6px 12px',
-              background: '#2a2a4e',
-              border: '1px solid #00ff00',
-              color: '#00ff00',
-              cursor: 'pointer',
-              fontSize: '10px',
-              transition: '0.3s',
-              fontFamily: 'Courier New, monospace'
-            }}
-          >
-            Generate Mock Logs
-          </button>
-          
-          {/* Clear All Aircraft Button */}
-          <button
-            onClick={handleClearAllAircraft}
-            disabled={loading}
-            style={{
-              padding: '6px 12px',
-              background: loading ? '#1a1a2e' : '#4a1a1a',
-              border: '1px solid #ff4444',
-              color: loading ? '#666' : '#ff4444',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              fontSize: '10px',
-              transition: '0.3s',
-              fontFamily: 'Courier New, monospace',
-              opacity: loading ? 0.6 : 1
-            }}
-          >
-            {loading ? 'Clearing...' : 'Clear All Aircraft'}
-          </button>
-        </div>
-      </div>
-      
-      {/* Table */}
-      <div style={{ flex: 1, overflow: 'auto', padding: '10px' }}>
-        {filteredLogs.length === 0 ? (
-          <div style={{
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            height: '100%'
-          }}>
-            <div style={{
-              background: '#1a1a2e',
-              border: '2px solid #00ff00',
-              padding: '40px',
-              textAlign: 'center',
-              borderRadius: '5px'
-            }}>
-              <h3 style={{ color: '#00ff00', marginBottom: '10px' }}>
-                {loading ? 'Loading events...' : 'No events yet'}
-              </h3>
-              <p style={{ color: '#888', marginBottom: '20px' }}>
-                {loading 
-                  ? 'Connecting to real-time event stream...' 
-                  : connected 
-                    ? 'Waiting for events to appear...' 
-                    : 'Unable to connect to event stream'
-                }
-              </p>
-              {!connected && !loading && (
-                <div style={{
-                  background: '#2a1a1a',
-                  border: '1px solid #ff4444',
-                  padding: '10px',
-                  borderRadius: '3px',
-                  marginBottom: '20px'
-                }}>
-                  <p style={{ color: '#ff4444', fontSize: '12px', margin: 0 }}>
-                    Check database and Redis connections
-                  </p>
-                </div>
-              )}
-            </div>
+
+          <div className="table-card">
+            {filteredLogs.length === 0 ? (
+              <div className="empty">
+                {loading && <div className="spinner" />}
+                <h3>{loading ? 'Loading events…' : 'No events yet'}</h3>
+                <p>
+                  {loading
+                    ? 'Connecting to real-time event stream…'
+                    : connected
+                      ? 'Waiting for events to appear…'
+                      : 'Unable to connect to event stream'}
+                </p>
+                {!connected && !loading && (
+                  <div className="notice" style={{ marginTop: 8 }}>Check database and Redis connections</div>
+                )}
+              </div>
+            ) : (
+              <div className="table-scroll" style={{ maxHeight: 'calc(100vh - 260px)' }}>
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Time</th>
+                      <th>Dir</th>
+                      <th>Sector / Freq</th>
+                      <th>Callsign</th>
+                      <th>Message</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredLogs.map((log, index) => (
+                      <tr key={`${log.id}-${log.ts}-${index}`}>
+                        <td className="cell-mono subtle">{formatTime(log.ts)}</td>
+                        <td><DirBadge d={log.direction} /></td>
+                        <td className="cell-mono muted">{log.sector}/{log.frequency}</td>
+                        <td className="cell-mono cell-primary">{log.callsign}</td>
+                        <td className="cell-wrap log-msg">
+                          <span dangerouslySetInnerHTML={{ __html: formatMessage(log) }} />
+                        </td>
+                        <td style={{ textAlign: 'center' }}>
+                          {log.audioUrl && (
+                            <button
+                              className="btn btn-sm btn-plain btn-icon"
+                              onClick={() => {
+                                const audio = new Audio(log.audioUrl);
+                                audio.play().catch(console.error);
+                              }}
+                              title="Play audio"
+                              aria-label="Play audio"
+                            >
+                              <SpeakerIcon size={14} />
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
-        ) : (
-          <table style={{
-            width: '100%',
-            borderCollapse: 'collapse',
-            fontSize: '9px',
-            background: '#1a1a2e',
-            border: '1px solid #00ff00'
-          }}>
-            <thead>
-              <tr>
-                <th style={{
-                  background: '#2a2a4e',
-                  color: '#00ff00',
-                  padding: '8px 6px',
-                  textAlign: 'left',
-                  borderBottom: '1px solid #00ff00',
-                  fontWeight: 'bold',
-                  position: 'sticky',
-                  top: 0,
-                  zIndex: 10
-                }}>Time (UTC)</th>
-                <th style={{
-                  background: '#2a2a4e',
-                  color: '#00ff00',
-                  padding: '8px 6px',
-                  textAlign: 'left',
-                  borderBottom: '1px solid #00ff00',
-                  fontWeight: 'bold',
-                  position: 'sticky',
-                  top: 0,
-                  zIndex: 10
-                }}>Dir</th>
-                <th style={{
-                  background: '#2a2a4e',
-                  color: '#00ff00',
-                  padding: '8px 6px',
-                  textAlign: 'left',
-                  borderBottom: '1px solid #00ff00',
-                  fontWeight: 'bold',
-                  position: 'sticky',
-                  top: 0,
-                  zIndex: 10
-                }}>Sector/Freq</th>
-                <th style={{
-                  background: '#2a2a4e',
-                  color: '#00ff00',
-                  padding: '8px 6px',
-                  textAlign: 'left',
-                  borderBottom: '1px solid #00ff00',
-                  fontWeight: 'bold',
-                  position: 'sticky',
-                  top: 0,
-                  zIndex: 10
-                }}>Callsign</th>
-                <th style={{
-                  background: '#2a2a4e',
-                  color: '#00ff00',
-                  padding: '8px 6px',
-                  textAlign: 'left',
-                  borderBottom: '1px solid #00ff00',
-                  fontWeight: 'bold',
-                  position: 'sticky',
-                  top: 0,
-                  zIndex: 10
-                }}>Message</th>
-                <th style={{
-                  background: '#2a2a4e',
-                  color: '#00ff00',
-                  padding: '8px 6px',
-                  textAlign: 'left',
-                  borderBottom: '1px solid #00ff00',
-                  fontWeight: 'bold',
-                  position: 'sticky',
-                  top: 0,
-                  zIndex: 10
-                }}>Audio</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredLogs.map((log, index) => (
-                <tr key={`${log.id}-${log.ts}-${index}`} style={{
-                  borderBottom: '1px solid #004400'
-                }}>
-                  <td style={{
-                    padding: '6px',
-                    color: '#888',
-                    whiteSpace: 'nowrap'
-                  }}>{formatTime(log.ts)}</td>
-                  <td style={{ padding: '6px' }}>
-                    <DirBadge d={log.direction} />
-                  </td>
-                  <td style={{
-                    padding: '6px',
-                    color: '#00ff00',
-                    fontWeight: 'bold'
-                  }}>
-                    {log.sector}/{log.frequency}
-                  </td>
-                  <td style={{
-                    padding: '6px',
-                    color: '#fff',
-                    fontWeight: 'bold'
-                  }}>
-                    {log.callsign}
-                  </td>
-                  <td style={{
-                    padding: '6px',
-                    color: log.arrival === true ? '#ff4444' : log.arrival === false ? '#00ff88' : '#fff',
-                    maxWidth: '300px'
-                  }}>
-                    <span dangerouslySetInnerHTML={{ __html: formatMessage(log) }} />
-                  </td>
-                  <td style={{ padding: '6px', textAlign: 'center' }}>
-                    {log.audioUrl && (
-                      <button
-                        onClick={() => {
-                          const audio = new Audio(log.audioUrl);
-                          audio.play().catch(console.error);
-                        }}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: '#00ff00',
-                          cursor: 'pointer',
-                          fontSize: '12px',
-                          padding: '2px'
-                        }}
-                        title="Play audio"
-                      >
-                        ▶
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        </div>
       </div>
     </div>
   );

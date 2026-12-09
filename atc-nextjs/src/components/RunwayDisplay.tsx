@@ -247,25 +247,29 @@ export default function RunwayDisplay({
 
   if (loading) {
     return (
-      <div ref={ref} className={`runway-pane ${className}`} style={{ width: '100%', height: '100%' }}>
-        <div style={{ color: '#00ff00', fontFamily: 'monospace', fontSize: 12, display: 'grid', placeItems: 'center', height: '100%' }}>
-          Loading airport data…
-        </div>
+      <div ref={ref} className={`runway-pane ${className}`}>
+        <div className="pane-state"><div className="spinner" /></div>
       </div>
     );
   }
   if (error) {
     return (
-      <div ref={ref} className={`runway-pane ${className}`} style={{ width: '100%', height: '100%' }}>
-        <div style={{ color: '#ff6060', fontFamily: 'monospace', fontSize: 12, display: 'grid', placeItems: 'center', height: '100%', textAlign: 'center', padding: 16 }}>
-          Error: {error}
+      <div ref={ref} className={`runway-pane ${className}`}>
+        <div className="pane-state">
+          <div><div className="text-red" style={{ fontWeight: 600, marginBottom: 4 }}>Airport data unavailable</div>{error}</div>
         </div>
       </div>
     );
   }
 
   return (
-    <div ref={ref} className={`runway-pane ${className}`} style={{ width: '100%', height: '100%' }}>
+    <div ref={ref} className={`runway-pane ${className}`}>
+      <div className="pane-label">Airport · {icao}</div>
+      <div className="pane-legend">
+        <span><i style={{ background: '#e5e5ea' }} />Runway</span>
+        <span><i style={{ background: 'var(--yellow)', borderRadius: '50%' }} />Exit</span>
+        <span><i style={{ background: 'var(--blue)' }} />Threshold</span>
+      </div>
       <svg className="runway-svg" width={pane.w} height={pane.h} viewBox={`0 0 ${pane.w} ${pane.h}`}>
         {/* RUNWAYS */}
         {runways.map((rw, i) => {
@@ -274,8 +278,8 @@ export default function RunwayDisplay({
           const d = pts.map(p => `${p.x},${p.y}`).join(' ');
           return (
             <g key={`rw-${i}`}>
-              <polyline points={d} stroke="#072a12" strokeWidth={10} opacity={0.28} fill="none" />
-              <polyline points={d} stroke="#00ff66" strokeWidth={4} opacity={0.95} fill="none" style={{ filter: 'drop-shadow(0 0 6px #00ff66)' }} />
+              <polyline points={d} stroke="#3a3a3c" strokeWidth={11} strokeLinecap="round" fill="none" />
+              <polyline points={d} stroke="#e5e5ea" strokeWidth={5} strokeLinecap="round" fill="none" />
             </g>
           );
         })}
@@ -283,7 +287,7 @@ export default function RunwayDisplay({
         {/* EXIT DOTS (thinned a bit for clarity) */}
         {exitLL.filter((_, idx) => idx % 2 === 0).map((p, i) => {
           const { x, y } = project(p.lon, p.lat);
-          return <circle key={`ex-${i}`} cx={x} cy={y} r={3.2} fill="#ffff00" stroke="#222" strokeWidth={1} style={{ filter: 'drop-shadow(0 0 3px #ffff00)' }} />;
+          return <circle key={`ex-${i}`} cx={x} cy={y} r={3} fill="#ffd60a" stroke="#1c1c1e" strokeWidth={1.5} />;
         })}
 
         {/* DEP MARKERS */}
@@ -291,8 +295,7 @@ export default function RunwayDisplay({
           const { x, y } = project(p.lon, p.lat);
           return (
             <g key={`dep-${i}`} transform={`translate(${x},${y})`}>
-              <rect x={-7} y={-7} width={14} height={14} rx={3} fill="#00ffaa" stroke="#002" strokeWidth={1} style={{ filter: 'drop-shadow(0 0 3px #00ffaa)' }} />
-              <text x={0} y={3} textAnchor="middle" fontSize={8} fill="#001" fontFamily="Courier New, monospace">DEP</text>
+              <rect x={-4.5} y={-4.5} width={9} height={9} rx={2.5} fill="#0a84ff" stroke="#1c1c1e" strokeWidth={1.5} />
             </g>
           );
         })}
@@ -312,14 +315,15 @@ export default function RunwayDisplay({
               y={y}
               textAnchor="middle"
               dominantBaseline="central"
-              fontFamily="Courier New, monospace"
-              fontSize={11}                 // smaller labels
-              fill="#7dffc8"
+              fontFamily="ui-monospace, 'SF Mono', Menlo, monospace"
+              fontSize={11}
+              fontWeight={600}
+              fill="#f5f5f7"
               style={{
                 paintOrder: 'stroke',
-                stroke: 'rgba(0,0,0,0.65)',
-                strokeWidth: 2,
-                letterSpacing: 0.4,
+                stroke: '#1c1c1e',
+                strokeWidth: 4,
+                strokeLinejoin: 'round',
               }}
             >
               {refText}

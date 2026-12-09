@@ -177,7 +177,7 @@ export default function ATCSystem() {
   useEffect(() => {
     const updateTime = () => {
       const now = new Date();
-      const timeString = now.toLocaleTimeString('en-US', { hour12: false, timeZone: 'UTC' }) + ' UTC | RWY 25L/R ACTIVE';
+      const timeString = now.toLocaleTimeString('en-US', { hour12: false, timeZone: 'UTC' });
       setCurrentTime(timeString);
     };
 
@@ -274,20 +274,22 @@ export default function ATCSystem() {
   return (
     <div className="atc-system">
       {showRunwaySelector && (
-        <RunwaySelector onSelectRunway={handleRunwaySelected} />
+        <RunwaySelector onSelectRunway={handleRunwaySelected} onCancel={() => setShowRunwaySelector(false)} />
       )}
-
-      <ControlButtons
-        onStartSystem={() => setShowRunwaySelector(true)}
-        onAddAircraft={addAircraft}
-        onSimulateEmergency={simulateEmergency}
-      />
 
       <Header
         systemStatus={systemStatus}
         currentTime={currentTime}
+        activeRunway={activeRunway}
         onTabChange={handleTabChange}
-      />
+      >
+        <ControlButtons
+          systemActive={systemActive}
+          onStartSystem={() => setShowRunwaySelector(true)}
+          onAddAircraft={addAircraft}
+          onSimulateEmergency={simulateEmergency}
+        />
+      </Header>
 
       <RadarDisplay
         aircraft={aircraft}

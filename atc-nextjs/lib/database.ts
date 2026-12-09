@@ -309,6 +309,7 @@ export class AircraftInstanceRepository {
       LEFT JOIN aircraft_types at ON ai.aircraft_type_id = at.id
       LEFT JOIN airlines al ON ai.airline_id = al.id
       WHERE ai.status = 'active'
+        AND ai.updated_at > NOW() - INTERVAL '15 seconds'
       ORDER BY ai.created_at DESC
     `);
     

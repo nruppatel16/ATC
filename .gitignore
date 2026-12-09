@@ -48,3 +48,12 @@ Thumbs.db
 
 
 atc-brain-python/telemetry/phaseA/
+# Python
+venv/
+*/venv/
+__pycache__/
+*.pyc
+
+# Runtime logs
+*.log
+atc-brain-python/logs/
